@@ -1,0 +1,246 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><title>Right exit</title>
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="description" content="Which end of the train to walk to, and which corner to come out at, for every NYC subway station. Works underground without a signal.">
+<meta name="theme-color" content="#0b0b0b">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icons/192.png"><link rel="apple-touch-icon" href="icons/180.png">
+<style>
+@font-face{font-family:Inter;src:url(fonts/inter.woff2) format('woff2');font-weight:100 900;font-display:swap}
+:root{color-scheme:light dark;--bg:light-dark(#fff,#121212);--ink:light-dark(#111,#f4f4f4);--mute:light-dark(#5a5a5a,#b0b0b0);--line:light-dark(#d4d4d4,#3a3a3a);--soft:light-dark(#f1f1f1,#1f1f1f);--street:light-dark(#dedede,#343434);--go:#ffd400}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 Inter,Helvetica,Arial,sans-serif;overflow-x:clip}
+header,.sign{background:#0b0b0b;color:#fff}
+.in{max-width:1080px;margin:auto;padding-inline:16px}
+header .in{display:flex;align-items:center;justify-content:space-between;gap:12px;padding-block:14px;border-top:3px solid #fff;margin-top:0}
+h1{font-size:22px;margin:0;line-height:1.1}header p{margin:0;font-size:13px;color:#bbb}
+button,input{font:inherit;color:inherit}button{cursor:pointer}
+:focus-visible{outline:3px solid #2f7de1;outline-offset:2px}
+.tabs{display:grid;grid-template-columns:1fr 1fr;border-bottom:1px solid var(--line)}
+.tabs button{background:none;border:0;border-bottom:4px solid transparent;min-height:52px;font-weight:600;color:var(--mute)}
+.tabs button[aria-pressed=true]{color:var(--ink);border-color:var(--ink)}
+.cols{display:grid;gap:24px;padding-block:18px 32px}
+@media(min-width:900px){.cols{grid-template-columns:360px minmax(0,1fr);gap:40px}}
+label,.lab{display:block;font-weight:600;margin:0 0 6px}
+.f{position:relative;margin-bottom:14px}
+input[type=text]{width:100%;min-height:48px;padding:10px 12px;border:1.5px solid var(--ink);border-radius:4px;background:var(--bg);font-size:16px}
+.list{position:absolute;z-index:5;left:0;right:0;top:100%;background:var(--bg);border:1.5px solid var(--ink);border-top:0;max-height:300px;overflow:auto}
+.list button{display:block;width:100%;text-align:left;background:none;border:0;border-bottom:1px solid var(--line);padding:10px 12px;min-height:44px}
+.list button.on,.list button:hover{background:var(--soft)}.list small{color:var(--mute);display:block;font-size:13px}
+.list p{margin:0;padding:12px;color:var(--mute)}
+.bul{display:inline-grid;place-items:center;width:1.7em;height:1.7em;border-radius:50%;color:#fff;font-weight:700;font-size:15px;line-height:1;flex:none;vertical-align:middle}
+.bul.w{width:auto;padding:0 .5em;border-radius:1em}
+.row{display:flex;flex-wrap:wrap;gap:2px}
+.lb{background:none;border:2px solid transparent;border-radius:30px;padding:3px;min-width:44px;min-height:44px;display:grid;place-items:center}
+.lb .bul{font-size:19px}.lb[aria-pressed=true]{border-color:var(--ink)}
+.dirs{display:grid;grid-template-columns:1fr 1fr;gap:8px}.dirs button:only-child{grid-column:1/-1}select{font:inherit;color:inherit;width:100%;min-height:48px;padding:10px 12px;border:1.5px solid var(--ink);border-radius:4px;background:var(--bg)}.dirs button{text-align:left;padding:9px 12px;border:1.5px solid var(--line);border-radius:4px;background:none}
+.dirs button[aria-pressed=true]{border-color:var(--ink);background:var(--ink);color:var(--bg)}.dirs small{display:block;font-size:13px;opacity:.8}
+.chk{display:flex;gap:10px;align-items:center;min-height:44px;font-weight:500;margin:0}.chk input{width:20px;height:20px;accent-color:var(--ink)}
+.sign{padding:20px;border-top:5px solid #fff;outline:1px solid #0b0b0b;border-radius:3px}
+.sign h2{font-size:clamp(28px,6vw,44px);line-height:1.05;margin:0 0 6px;text-wrap:balance}
+.sign p{margin:0;font-size:17px;color:#ddd}
+.train{margin:20px 0 4px;display:flex;gap:3px;align-items:stretch}
+.car{flex:1;height:38px;background:#c9ccce;border-radius:3px;position:relative;border-bottom:7px solid var(--rt,#888)}
+.car::before{content:"";position:absolute;inset:7px 12% 12px;background:repeating-linear-gradient(90deg,#33383c 0 26%,transparent 26% 37%)}
+.car.hot{background:var(--go)}.car:last-child{border-radius:3px 14px 3px 3px}
+.ends{display:flex;justify-content:space-between;font-size:13px;color:#ccc}
+ol{padding:0;margin:22px 0;list-style:none}ol li{padding:12px 0 12px 44px;border-bottom:1px solid var(--line);position:relative}
+ol li svg{position:absolute;left:4px;top:13px;width:24px;height:24px}ol b{display:block}ol span.t{color:var(--mute)}
+#map{width:100%;height:430px;display:block;background:var(--soft);border-radius:3px}
+.alts{display:grid;gap:0;margin:8px 0 20px}.alts button{display:flex;justify-content:space-between;gap:12px;text-align:left;background:none;border:0;border-bottom:1px solid var(--line);padding:11px 4px;min-height:44px}
+.alts button[aria-pressed=true]{font-weight:700}.alts span:last-child{color:var(--mute);font-weight:400;flex:none}
+h3{font-size:18px;margin:24px 0 6px}
+.note{font-size:14px;color:var(--mute);max-width:68ch}
+footer{border-top:1px solid var(--line);padding-block:20px 40px}footer p{margin:0 0 8px}
+</style></head><body>
+<header><div class="in"><h1>Right exit</h1><p id="off" role="status">NYC subway, unofficial</p></div></header>
+<div class="tabs in" role="group" aria-label="What do you need?"><button id="mExit">Find my exit</button><button id="mTrain">Find my train</button></div>
+<main class="in cols">
+<section>
+ <div class="f"><label for="q">Station</label><input id="q" type="text" autocomplete="off" role="combobox" aria-expanded="false" aria-controls="ql" placeholder="Type a station name"><div id="ql" class="list" hidden></div></div>
+ <div class="f"><div class="lab" id="lLab"></div><div class="row" id="lines"></div></div>
+ <div class="f"><div class="lab">Which way?</div><div class="dirs" id="dirs"></div></div>
+ <div id="exitF"><div class="f"><label for="d">Where are you headed?</label><input id="d" type="text" autocomplete="off" role="combobox" aria-expanded="false" aria-controls="dl" placeholder="Hotel, museum or street corner"><div id="dl" class="list" hidden></div></div></div>
+ <div id="trainF"><div class="f"><label for="from">Where are you now?</label><select id="from"></select></div></div>
+ <label class="chk"><input type="checkbox" id="lift">Only elevators and ramps</label>
+</section>
+<section aria-live="polite"><div id="out"><p>Loading station data…</p></div><svg id="map" role="img" aria-label="Station map, turned so your train's direction is up"></svg><p class="note" id="cap"></p><div id="more"></div></section>
+</main>
+<footer class="in"><p class="note">Front, middle and back are calculated from mapped platform positions and exit coordinates. The app does not know the passageways between them, so once you leave the platform, follow signs for the street corner named here. Exits can be closed: trust the signs in the station over this page.</p>
+<p class="note">Data: MTA subway schedule feed and MTA Subway Entrances and Exits; platforms and streets © OpenStreetMap contributors and places, via Overture Maps (December 2026). Not made or endorsed by the MTA.</p></footer>
+<script type="module">
+const $=i=>document.getElementById(i),esc=s=>String(s??'').replace(/[&<>"']/g,c=>'&#'+c.charCodeAt()+';');
+const KX=111320*Math.cos(40.73*Math.PI/180),KY=110950,xy=(la,lo)=>[(lo+73.97)*KX,(la-40.73)*KY];
+const dist=(a,b)=>Math.hypot(a[0]-b[0],a[1]-b[1]),dot=(a,b)=>a[0]*b[0]+a[1]*b[1],sub=(a,b)=>[a[0]-b[0],a[1]-b[1]];
+const CN={N:'north',S:'south',E:'east',W:'west',NE:'northeast',NW:'northwest',SE:'southeast',SW:'southwest'};
+const get=f=>fetch('data/'+f).then(r=>{if(!r.ok)throw Error(f);return r.json()});
+let ix,places=[],corners=[],S=null,cache={};
+let st={m:'exit',c:null,t:null,dest:null,ex:null,from:'street',lift:false};
+const blank=()=>({t:null,ex:null,from:'street'});
+const nm=r=>ix.names[r]||r;
+const bul=r=>{const c=ix.colors[r]||'#808183',l=/^#(FCCC0A|F6BC26)/i.test(c)?'color:#000;':'';return `<span class="bul ${nm(r).length>1?'w':''}" style="background:${esc(c)};${l}">${esc(nm(r))}</span>`};
+const feet=m=>{const f=m*3.281;return f<1000?Math.max(50,Math.round(f/50)*50)+' ft':(f/5280).toFixed(1)+' miles'};
+const mins=m=>{const n=Math.max(1,Math.round(m*1.25/80));return n+' min walk'};
+const exName=e=>e.c+(e.q?`, ${CN[e.q]} corner`:'');
+const kind={'Elevator':'Elevator','Escalator':'Escalator','Ramp':'Ramp','Station House':'Station house','Easement - Street':'Through a building','Easement - Passage':'Through a passage','Stair':'Stairs'};
+
+async function load(n){
+ const k='st'+String(n%ix.shards).padStart(2,'0')+'.json';cache[k]??=get(k);const r=(await cache[k])[n];
+ const o={n,name:ix.stations[n][1],dirs:[],ex:[],pl:[],st:r.st.map(([a,p])=>({a,p:p.map(z=>xy(...z))}))};
+ r.s.forEach((s,i)=>{
+  const pl=s.pl.map(p=>({p:p.p.map(z=>xy(...z)),l:p.l,d:p.d,s:p.s.map(z=>xy(...z)),i}));o.pl.push(...pl);
+  s.dir.forEach(d=>o.dirs.push({...d,i,id:s.id+d.d+d.r,at:xy(...s.at),pl}));
+  s.ex.forEach(e=>o.ex.push({x:xy(e[0],e[1]),c:e[2],q:e[3],k:e[4],f:e[5],i,id:e[0]+','+e[1]}))});
+ return o}
+// extent of a line's platform along its direction of travel, and the platform itself
+function plat(d){
+ let ps=d.pl;const R=[d.v[1],-d.v[0]],mid=p=>[p.p.reduce((a,z)=>a+z[0],0)/p.p.length,p.p.reduce((a,z)=>a+z[1],0)/p.p.length];
+ if(ps.length===2){const off=ps.map(p=>dot(sub(mid(p),d.at),R));if(Math.abs(off[0]-off[1])>4)ps=[ps[off[0]>off[1]?0:1]]}
+ const pts=ps.flatMap(p=>p.p);
+ const a=pts.map(p=>dot(sub(p,d.at),d.v));return pts.length?{ps,lo:Math.min(...a),hi:Math.max(...a),lv:ps.find(p=>p.l!=null)?.l??null}:{ps,lo:-80,hi:80,lv:null,guess:true}}
+const along=(d,P,x)=>(dot(sub(x,d.at),d.v)-P.lo)/(P.hi-P.lo);
+const zone=t=>t>.66?'front':t<.34?'back':'middle';
+const steps=e=>/Elevator|Ramp/.test(e.k);
+
+function usable(){const need=st.m==='exit'?2:1;let e=S.ex.filter(e=>e.f&need);return st.lift?e.filter(steps):e}
+function rank(T){const l=usable().map(e=>({e,m:dist(e.x,T)})).sort((a,b)=>a.m-b.m);const seen=new Set;return l.filter(({e})=>{const k=exName(e)+steps(e);return seen.has(k)?0:seen.add(k)})}
+const lvl=l=>l==null?'':l<0?`${-l} level${l<-1?'s':''} below the street`:l>0?'above the street':'at street level';
+const sgn=d=>{const t=plat(d).ps.map(p=>p.d).filter(Boolean);return new Set(t).size===1?t[0]:''};
+const I={walk:'<path d="M4 12h15M13 5l7 7-7 7"/>',up:'<path d="M3 20h5v-5h5v-5h5V5h4"/>',out:'<path d="M12 21V4M5 11l7-7 7 7"/>',train:'<rect x="5" y="3" width="14" height="14" rx="3"/><path d="M5 10h14M8 21l2-4M16 21l-2-4"/>',pin:'<path d="M12 21s7-7 7-12a7 7 0 0 0-14 0c0 5 7 12 7 12z"/><circle cx="12" cy="9" r="2"/>'};
+const li=(i,b,t)=>`<li><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" aria-hidden="true">${I[i]}</svg><b>${b}</b><span class="t">${t}</span></li>`;
+function train(d,t){const n=10,c=Math.min(n-1,Math.max(0,Math.floor(t*n))),lo=Math.max(0,Math.min(n-3,c-1));
+ return `<div class="train" style="--rt:${esc(ix.colors[d.r]||'#888')}" aria-hidden="true">${Array.from({length:n},(_,i)=>`<div class="car ${i>=lo&&i<lo+3?'hot':''}"></div>`).join('')}</div><div class="ends"><span>Back</span><span>Front, the way your train is heading</span></div>`}
+const head=t=>({front:'Walk to the front of the train',back:'Walk to the back of the train',middle:'Stay near the middle of the train'})[zone(t)];
+const noLift='<div class="sign"><h2>No elevator or ramp listed here</h2><p>The MTA list shows none at this station that you can use this way. Untick “Only elevators and ramps” to see the stairs.</p></div>';
+
+function render(){
+ $('mExit').setAttribute('aria-pressed',st.m==='exit');$('mTrain').setAttribute('aria-pressed',st.m==='train');
+ $('exitF').hidden=st.m!=='exit';$('trainF').hidden=st.m!=='train';$('lift').checked=st.lift;
+ $('lLab').textContent=st.m==='exit'?'Which train are you getting off?':'Which train do you need?';
+ if(!S)return;
+ const d=S.dirs.find(x=>x.id===st.t)||S.dirs[0];st.t=d.id;
+ const keys=[...new Set(S.dirs.map(x=>x.r))];
+ $('lines').innerHTML=keys.map(r=>`<button class="lb" data-r="${esc(r)}" aria-pressed="${r===d.r}" aria-label="${esc(nm(r))} train">${bul(r)}</button>`).join('');
+ const opt=x=>{const s=sgn(x);return `<button data-t="${esc(x.id)}" aria-pressed="${x.id===d.id}">${x.nx.length?'Toward '+esc(x.to[0]):'Last stop here'}<small>${s?esc(s)+'. ':''}${x.nx.length?'Next stop '+esc(x.nx.join(' or ')):''}</small></button>`};
+ $('dirs').innerHTML=S.dirs.filter(x=>x.r===d.r&&(st.m==='exit'||x.nx.length||x.id===d.id)).map(opt).join('');
+ save();st.m==='exit'?exitView(d):trainView(d)}
+
+function exitView(d){
+ const P=plat(d),T=st.dest&&dist(xy(st.dest[1],st.dest[2]),d.at)<2500?xy(st.dest[1],st.dest[2]):null;
+ const far=st.dest&&!T;
+ const L=T?rank(T):rank(d.at).sort((a,b)=>exName(a.e).localeCompare(exName(b.e)));
+ if(!L.length){$('out').innerHTML=noLift;$('more').innerHTML='';return map(d,P,null,T)}
+ const pick=L.find(x=>x.e.id===st.ex)||(T?L[0]:null);
+ const alt=`${st.lift?'<p class="note">The MTA list shows where elevators and ramps meet the street. It does not say which platforms they reach or whether they are working, so check elevator status first.</p>':''}<h3>${T?'Exits, nearest first':'Exits at this station'}</h3><div class="alts">${L.slice(0,T?6:60).map(x=>`<button data-e="${x.e.id}" aria-pressed="${x===pick}"><span>${esc(exName(x.e))}${steps(x.e)?' ('+esc(x.e.k.toLowerCase())+')':''}</span><span>${T?feet(x.m):zone(along(d,P,x.e.x))}</span></button>`).join('')}</div>`;
+ $('more').innerHTML=alt;
+ if(!pick){$('out').innerHTML=`<div class="sign"><h2>Where to?</h2><p>${far?esc(st.dest[0])+' is more than a mile and a half from this station. Pick a closer station, or choose':'Enter your destination, or choose'} an exit from the list below the map.</p></div>`;return map(d,P,null,null)}
+ const e=pick.e,t=along(d,P,e.x),side=dot(sub(e.x,d.at),[d.v[1],-d.v[0]]);
+ const near=P.ps.flatMap(p=>p.s).map(s=>({s,m:dist(s,e.x)})).sort((a,b)=>a.m-b.m)[0];
+ $('out').innerHTML=`<div class="sign"><h2>${head(t)}</h2><p>Come out at <strong>${esc(exName(e))}</strong></p>${train(d,t)}</div><ol>`+
+ li('walk',`On the platform, ${zone(t)==='middle'?'stay near the middle':'head toward the '+zone(t)}`,zone(t)==='middle'?'Your exit is roughly level with the middle of the platform.':zone(t)==='front'?'Walk the same way the train travels when it leaves.':'Walk the opposite way to the train as it leaves.')+
+ li('up',P.lv>0?'Take the stairs down':'Take the stairs up',(P.lv!=null?`This platform is mapped ${lvl(P.lv)}. `:'')+(near&&near.m<150?'The map marks the platform stairs closest to your exit. ':'')+(Math.abs(side)>12?`Your exit is to the ${side>0?'right':'left'} of the tracks, if you face the way the train was going.`:''))+
+ li('out',`Follow signs for ${esc(e.c)}`,`${e.q?`You want the ${CN[e.q]} corner. `:''}${esc(kind[e.k]||e.k)}.`)+
+ (T?li('pin',esc(st.dest[0]),`About ${feet(pick.m)} from the exit in a straight line, ${mins(pick.m)}.`):'')+'</ol>';
+ map(d,P,e,T,near&&near.m<150?near.s:null)}
+
+function trainView(d){
+ const others=S.dirs.filter(x=>x.r!==d.r&&!(x.i===d.i&&x.d===d.d));
+ const cur=S.dirs.find(x=>x.id===st.from);if(!cur)st.from='street';
+ $('from').innerHTML='<option value="street">On the street, going in</option>'+others.map(x=>`<option value="${esc(x.id)}">Getting off the ${esc(nm(x.r))} toward ${esc(x.to[0])}</option>`).join('');$('from').value=st.from;
+ const P=plat(d),sg=sgn(d),sign=`${bul(d.r)} ${esc(sg||d.to[0])}`;
+ const last=li('train',`Follow signs for ${sign}`,`${d.nx.length?'Next stop should be '+esc(d.nx.join(' or '))+'. ':''}Last stop ${esc(d.to.join(' or '))}. Check the sign on the train before you board.`);
+ $('more').innerHTML='';
+ if(!cur){
+  const L=usable().filter(e=>e.i===d.i).map(e=>({e,m:Math.max(0,P.lo-dot(sub(e.x,d.at),d.v),dot(sub(e.x,d.at),d.v)-P.hi)+Math.min(...P.ps.flatMap(p=>p.p.map(z=>dist(z,e.x))),400)})).sort((a,b)=>a.m-b.m);
+  if(!L.length){$('out').innerHTML=noLift;return map(d,P,null,null)}
+  const pick=L.find(x=>x.e.id===st.ex)||L[0],e=pick.e;
+  $('out').innerHTML=`<div class="sign"><h2>${sign}</h2><p>Go in at <strong>${esc(exName(e))}</strong></p></div><ol>`+
+  li('out','Read the sign at the entrance first','At some stations each entrance serves one direction only, and crossing over means paying again.')+
+  li('up',P.lv>0?'Go up to the platform':'Go down to the platform',P.lv!=null?`It is mapped ${lvl(P.lv)}.`:'Its level is not mapped.')+last+'</ol>';
+  $('more').innerHTML=`<h3>Entrances for this train</h3><div class="alts">${L.filter((x,i)=>L.findIndex(y=>exName(y.e)===exName(x.e)&&steps(y.e)===steps(x.e))===i).map(x=>`<button data-e="${x.e.id}" aria-pressed="${x===pick}"><span>${esc(exName(x.e))}</span><span>${esc(kind[x.e.k]||x.e.k)}</span></button>`).join('')}</div>`;
+  return map(d,P,e,null)}
+ const C=plat(cur),same=cur.pl===d.pl&&P.ps.some(p=>C.ps.includes(p));
+ if(same){$('out').innerHTML=`<div class="sign"><h2>Stay on this platform</h2><p>The ${bul(d.r)} toward ${esc(d.to[0])} uses the platform you are on.</p></div><ol>${last}</ol>`;return map(cur,C,null,null,null,P)}
+ const pts=P.ps.flatMap(p=>p.p),w=pts.length?[0,1].map(k=>pts.reduce((a,z)=>a+z[k],0)/pts.length):d.at;
+ const ts=(pts.length?pts:[d.at]).map(z=>along(cur,C,z)),a=Math.max(0,Math.min(...ts)),b=Math.min(1,Math.max(...ts)),over=b-a>.6;
+ const t=over?.5:b>=a?(a+b)/2:along(cur,C,w),dv=P.lv!=null&&C.lv!=null?P.lv-C.lv:null;
+ const how=dv==null?'Take the stairs marked for your train':dv?`Go ${dv>0?'up':'down'} ${Math.abs(dv)} level${Math.abs(dv)>1?'s':''}`:'Cross to the other platform';
+ $('out').innerHTML=`<div class="sign"><h2>${over?how:head(t)}</h2><p>Changing to ${sign}</p>${over?'':train(cur,t)}</div><ol>`+
+ (over?li('walk','Any part of the platform will do','The two platforms run alongside or above each other, so take the nearest stairs signed for your train.'):li('walk',`Head for the ${zone(t)} of the platform`,'That end is closest to your next train.'))+
+ li('up',how,dv===0?'Both are mapped at the same depth, so expect to go up or down and across.':dv==null?'Levels are not mapped here.':`Your next platform is ${lvl(P.lv)}. The passage may go up before it goes down.`)+last+'</ol>';
+ map(cur,C,null,null,null,P)}
+
+let last=null;
+function map(...a){last=a;const [d,P,e,T,stair,P2]=a,svg=$('map'),W=svg.clientWidth||600,H=430;
+ const up=d.v,rt=[up[1],-up[0]],pr=p=>[dot(sub(p,d.at),rt),-dot(sub(p,d.at),up)];
+ const showT=T&&(!e||dist(T,e.x)<350);
+ const keep=[...P.ps.flatMap(p=>p.p),...(P2?P2.ps.flatMap(p=>p.p):[]),...(e?[e.x]:S.ex.map(z=>z.x)),...(showT?[T]:[]),d.at].map(pr);
+ let x0=Math.min(...keep.map(p=>p[0])),x1=Math.max(...keep.map(p=>p[0])),y0=Math.min(...keep.map(p=>p[1])),y1=Math.max(...keep.map(p=>p[1]));
+ const k=Math.min((W-120)/Math.max(x1-x0,60),(H-90)/Math.max(y1-y0,60)),cx=(x0+x1)/2,cy=(y0+y1)/2;
+ const q=p=>{const z=pr(p);return[W/2+(z[0]-cx)*k,H/2+(z[1]-cy)*k]},path=(p,c='')=>'M'+p.map(z=>q(z).map(n=>n.toFixed(1)).join()).join('L')+c;
+ const box=[],free=(x,y,w)=>{const b=[x-w/2,y-9,x+w/2,y+9];if(b[0]<4||b[2]>W-4||b[1]<4||b[3]>H-4||box.some(o=>b[0]<o[2]&&b[2]>o[0]&&b[1]<o[3]&&b[3]>o[1]))return 0;box.push(b);return 1};
+ const tag=(p,s,bg,fg)=>{const [x,y]=q(p),w=s.length*7.6+16;for(const [dx,dy] of [[w/2+16,0],[-w/2-16,0],[0,-24],[0,26],[w/2+16,-20],[-w/2-16,-20],[w/2+16,22],[-w/2-16,22],[0,-48],[0,48]]){if(free(x+dx,y+dy,w))return `<rect x="${x+dx-w/2}" y="${y+dy-11}" width="${w}" height="22" rx="3" fill="${bg}"/><text x="${x+dx}" y="${y+dy+4.5}" text-anchor="middle" font-size="13" font-weight="700" fill="${fg}">${esc(s)}</text>`}return ''};
+ const hold=(p,n)=>{const [x,y]=q(p);box.push([x-n,y-n,x+n,y+n])};if(e)hold(e.x,10);if(showT){const [x,y]=q(T);box.push([x-10,y-24,x+10,y+2])}for(const p of P.ps)for(let i=0;i<p.p.length;i++){const a=p.p[i],b=p.p[(i+1)%p.p.length];for(let j=1;j<8;j++)hold([a[0]+(b[0]-a[0])*j/8,a[1]+(b[1]-a[1])*j/8],3)}
+ let o='',lab='',txt='';
+ for(const s of S.st)o+=`<path d="${path(s.p)}" fill="none" stroke="var(--street)" stroke-width="${Math.max(5,9*k)}" stroke-linecap="round"/>`;
+ for(const p of S.pl)if(!P.ps.includes(p)&&!(P2?.ps.includes(p)))o+=`<path d="${path(p.p,'Z')}" fill="var(--mute)" opacity=".25"/>`;
+ for(const [G,c] of [[P2,'var(--mute)'],[P,ix.colors[d.r]||'#555']])if(G)for(const p of G.ps){o+=`<path d="${path(p.p,'Z')}" fill="${c}" stroke="${c}" stroke-width="3" stroke-linejoin="round"/>`;for(const s of p.s){const [x,y]=q(s);o+=`<rect x="${x-3}" y="${y-3}" width="6" height="6" fill="var(--bg)"/>`}}
+ for(const z of S.ex){const [x,y]=q(z.x);o+=`<circle cx="${x}" cy="${y}" r="4" fill="var(--bg)" stroke="var(--ink)" stroke-width="2"/>`}
+ if(stair){const [x,y]=q(stair);o+=`<circle cx="${x}" cy="${y}" r="9" fill="none" stroke="var(--ink)" stroke-width="2.5"/>`}
+ if(e){const [x,y]=q(e.x);o+=`<circle cx="${x}" cy="${y}" r="9" fill="var(--go)" stroke="#111" stroke-width="3"/>`;txt+=tag(e.x,st.m==='exit'?'Your exit':'Go in here','#ffd400','#111')}
+ if(showT){const [x,y]=q(T);o+=`<path d="M${x} ${y}l-8-13a9 9 0 1 1 16 0z" fill="var(--ink)"/>`;txt+=tag(T,st.dest[0].length>24?st.dest[0].slice(0,22).trim()+'…':st.dest[0],'var(--ink)','var(--bg)')}
+ const f=P.ps.length?P.ps.flatMap(p=>p.p).reduce((a,b)=>dot(sub(b,d.at),up)>dot(sub(a,d.at),up)?b:a):null;
+ if(f)txt+=tag(f,'Front of train','#0b0b0b','#fff');
+ if(P2?.ps.length)txt+=tag(P2.ps[0].p[0],'Your next train','#ffd400','#111');
+ const done={};for(const s of [...S.st].sort((a,b)=>b.p.length-a.p.length||0)){if((done[s.a]||0)>=1)continue;for(let i=0;i+1<s.p.length;i++){const A=q(s.p[i]),B=q(s.p[i+1]),L=dist(A,B),w=s.a.length*7;if(L<w*.7)continue;const m=[(A[0]+B[0])/2,(A[1]+B[1])/2];let g=Math.atan2(B[1]-A[1],B[0]-A[0])*180/Math.PI;if(g>90)g-=180;if(g<-90)g+=180;if(free(m[0],m[1],Math.max(20,w*Math.abs(Math.cos(g*Math.PI/180))))){lab+=`<text x="${m[0]}" y="${m[1]+4}" text-anchor="middle" font-size="13" fill="var(--mute)" transform="rotate(${g} ${m[0]} ${m[1]})">${esc(s.a)}</text>`;done[s.a]=1;break}}}
+ const nn=[dot([0,1],rt),-dot([0,1],up)];
+ txt+=`<g transform="translate(${W-26} 28)"><line x1="${-nn[0]*12}" y1="${-nn[1]*12}" x2="${nn[0]*8}" y2="${nn[1]*8}" stroke="var(--ink)" stroke-width="2"/><text x="${nn[0]*16}" y="${nn[1]*16+4.5}" text-anchor="middle" font-size="13" font-weight="700" fill="var(--ink)">N</text></g>`;
+ svg.setAttribute('viewBox',`0 0 ${W} ${H}`);svg.innerHTML=o+lab+txt;
+ $('cap').textContent='Up on this map is the way your train is heading. Rings are street exits'+(P.ps.some(p=>p.s.length)?', small squares are platform stairs':'')+'. '+(P.guess?'This platform is not mapped, so front and back are estimates.':'')}
+const ro=new ResizeObserver(()=>last&&map(...last));ro.observe($('map'));
+
+// search
+const norm=s=>s.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g,'').replace(/(\d+)(st|nd|rd|th)\b/g,'$1').replace(/\bstreet\b/g,'st').replace(/\bavenue\b|\bave\b/g,'av').replace(/\bwest\b/g,'w').replace(/\beast\b/g,'e').replace(/[^a-z0-9]+/g,' ').trim();
+const match=(h,ws)=>ws.every(w=>h.some(x=>/^\d+$/.test(w)?x===w:x.startsWith(w)));
+function combo(inp,box,find,pick,shown){let items=[],on=-1;
+ const close=()=>{box.hidden=true;inp.setAttribute('aria-expanded','false');on=-1};
+ const draw=()=>{const v=norm(inp.value);items=find(v);on=items.length?0:-1;box.innerHTML=items.map((x,i)=>`<button type="button" tabindex="-1" data-i="${i}" class="${i===on?'on':''}">${x.h}</button>`).join('')||`<p>${v?'Nothing found. Try fewer words, or a street corner.':'Start typing.'}</p>`;box.hidden=false;inp.setAttribute('aria-expanded','true')};
+ const go=i=>{if(items[i]){close();pick(items[i].v)}};
+ inp.addEventListener('focus',()=>{inp.select();draw()});inp.addEventListener('input',draw);
+ inp.addEventListener('keydown',e=>{if(e.key==='Escape')return close();if(e.key==='Enter'){e.preventDefault();return go(on)}if(e.key==='ArrowDown'||e.key==='ArrowUp'){e.preventDefault();if(!items.length)return;on=(on+(e.key==='ArrowDown'?1:-1)+items.length)%items.length;[...box.children].forEach((b,i)=>b.classList.toggle('on',i===on));box.children[on]?.scrollIntoView({block:'nearest'})}});
+ box.addEventListener('pointerdown',e=>e.preventDefault());box.addEventListener('click',e=>{const b=e.target.closest('button');if(b)go(+b.dataset.i)});
+ inp.addEventListener('blur',()=>{close();inp.value=shown()})}
+const findSt=v=>{const w=v.split(' ').filter(Boolean),lines=new Set(ix.stations.flatMap(s=>s[4].map(r=>nm(r).toLowerCase())));
+ return ix.stations.filter(s=>match(s.k,w)||(w.length>1&&lines.has(w.at(-1))&&s[4].some(r=>nm(r).toLowerCase()===w.at(-1))&&match(s.k,w.slice(0,-1)))).slice(0,40).map(s=>({v:s[0],h:esc(s[1])+' '+s[4].map(bul).join(' ')}))};
+const findDest=v=>{if(!v)return[];const w=v.split(' '),at=S?S.dirs[0].at:[0,0],hit=(l,f)=>l.filter(x=>match(x.k,w)).map(x=>[dist(xy(f(x)[0],f(x)[1]),at),x]).sort((a,b)=>a[0]-b[0]);
+ const A=hit(places,x=>[x[3],x[4]]).slice(0,14).map(([m,x])=>({v:[x[0],x[3],x[4]],h:`${esc(x[0])}<small>${esc(x[1])}${x[2]?', '+esc(x[2]):''}, ${feet(m)} from the station</small>`}));
+ const B=hit(corners,x=>[x[1],x[2]]).slice(0,10).map(([m,x])=>({v:[x[0],x[1],x[2]],h:`${esc(x[0])}<small>Street corner, ${feet(m)} from the station</small>`}));
+ return /\d/.test(v)&&w.length<4?[...B,...A]:[...A,...B]};
+const dName=()=>st.dest?.[0]||'';
+const save=()=>{try{localStorage.setItem('rightexit1',JSON.stringify(st))}catch{}};
+async function setSt(n){st.c=n;try{S=await load(n)}catch{S=null;$('out').innerHTML='<p>Could not load this station. Check your connection and pick it again.</p>';return}$('q').value=S.name;render()}
+
+document.addEventListener('click',e=>{const b=e.target.closest('button');if(!b||!S)return;const z=b.dataset;
+ if(b.id==='mExit'||b.id==='mTrain'){st.m=b.id==='mExit'?'exit':'train';st.ex=null}
+ else if(z.r){const o=S.dirs.find(x=>x.id===st.t),c=S.dirs.filter(x=>x.r===z.r);st.t=(c.find(x=>dot(x.v,o.v)>0)||c[0]).id;if(st.m==='train')st.ex=null}
+ else if(z.t){st.t=z.t}else if(z.e){st.ex=z.e;render();$('out').scrollIntoView({block:'nearest'});return}else return;
+ render()});
+$('from').addEventListener('change',e=>{st.from=e.target.value;st.ex=null;render()});
+$('lift').addEventListener('change',e=>{st.lift=e.target.checked;render()});
+async function start(){
+ try{ix=await get('index.json')}catch{$('out').innerHTML='<p>Could not load the station list. Reload to try again.</p>';return}
+ ix.stations.forEach(s=>s.k=norm(s[1]).split(' '));
+ let o;try{o=JSON.parse(localStorage.getItem('rightexit1'))}catch{}
+ if(o?.t&&ix.stations[o.c])st={...st,...o};else{const h=ix.stations.find(s=>/Herald/.test(s[1]));st={...st,c:h[0],t:'R17NQ'}}
+ combo($('q'),$('ql'),findSt,n=>{Object.assign(st,blank());setSt(n)},()=>S?.name||'');
+ combo($('d'),$('dl'),findDest,x=>{st.dest=x;st.ex=null;$('d').value=x[0];render()},()=>{if(!$('d').value.trim()&&st.dest){st.dest=null;st.ex=null;render()}return dName()});
+ $('d').value=dName();await setSt(st.c);
+ const idx=(l,f)=>(l.forEach(x=>x.k=norm(f(x)).split(' ')),l);
+ get('places.json').then(l=>places=idx(l,x=>x[0]+' '+x[2])).catch(()=>{});get('corners.json').then(l=>corners=idx(l,x=>x[0])).catch(()=>{})}
+start();
+// offline: sw.js saves the whole app, all stations included, on first open
+if('serviceWorker' in navigator){const say=t=>$('off').textContent=t;
+ navigator.serviceWorker.register('sw.js').then(r=>{const w=r.installing;if(w&&!r.active){say('Saving for offline use…');w.addEventListener('statechange',()=>{if(w.state==='redundant')say('Not saved for offline use yet')})}}).catch(()=>say('Offline use not available here'));
+ navigator.serviceWorker.ready.then(()=>{say('Works offline');navigator.storage?.persist?.()})}
+</script></body></html>
